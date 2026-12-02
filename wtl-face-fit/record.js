@@ -39,15 +39,21 @@ const FaceFitRecord = (() => {
     return new Blob([...local,...directory,e.bytes],{type:'application/zip'});
   }
   async function inspect(blob){
-    const s=new TextDecoder('latin1').decode(await blob.slice(0,65536).arrayBuffer());
+    const start=await blob.slice(0,65536).arrayBuffer(),prefix=new DataView(start);
+    if(start.byteLength>=4&&prefix.getUint32(0,true)===0x46546c67){
+      if(start.byteLength<20||prefix.getUint32(4,true)!==2||prefix.getUint32(8,true)!==blob.size||
+         prefix.getUint32(16,true)!==0x4e4f534a||prefix.getUint32(12,true)>blob.size-20)throw Error('This GLB is incomplete or has an unsupported version. Export it again.');
+      return {format:'glb',encoding:'glTF 2.0 binary',hasDeclaredUnit:true,declaredUnit:'m'};
+    }
+    const s=new TextDecoder('latin1').decode(start);
     const end=/^end_header[ \t]*\r?\n/m.exec(s);
-    if(!/^ply\r?\n/.test(s)||!end)throw Error('Choose the .ply exported by the 3D scanner.');
+    if(!/^ply\r?\n/.test(s)||!end)throw Error('Choose a GLB or PLY exported by the 3D scanner.');
     const h=s.slice(0,end.index);
     const fmt=/^format\s+(ascii|binary_little_endian|binary_big_endian)\s+1\.0\s*$/m.exec(h);
     const verts=/^element\s+vertex\s+(\d+)\s*$/m.exec(h),faces=/^element\s+face\s+(\d+)\s*$/m.exec(h);
     if(!fmt||!verts||Number(verts[1])<1)throw Error('This PLY has no readable 3D scan points.');
     const u=/^(?:comment|obj_info)\s+(?:(?:length|length[_ ]measurement|export|model|coordinate)[_ ]+)?units?\s*[:=]?\s+([a-zA-Z]+)\s*$/im.exec(h);
-    return {encoding:fmt[1],vertexCount:Number(verts[1]),faceCount:faces?Number(faces[1]):0,hasDeclaredUnit:!!u,declaredUnit:u?(unitNames[u[1].toLowerCase()]||null):null};
+    return {format:'ply',encoding:fmt[1],vertexCount:Number(verts[1]),faceCount:faces?Number(faces[1]):0,hasDeclaredUnit:!!u,declaredUnit:u?(unitNames[u[1].toLowerCase()]||null):null};
   }
   function bounds(positions){
     const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -56,10 +62,10 @@ const FaceFitRecord = (() => {
     }
     return {min:lo,max:hi,span:hi.map((v,i)=>v-lo[i])};
   }
-  function scale(info,box,source){
-    const native=source==='WTL TrueDepth',unit=native?'m':info.hasDeclaredUnit?info.declaredUnit:'mm';
-    const basis=native?'native scanner contract':info.hasDeclaredUnit?'PLY header':'WTL Heges export preset (millimetres)';
-    if(!Object.hasOwn(factors,unit))return {unit:null,basis,usable:false,reason:'The scan declares an unsupported unit.'};
+  function scale(info,box,source,confirmedMm=false){
+    const native=source==='WTL TrueDepth',unit=native?'m':info.hasDeclaredUnit?info.declaredUnit:confirmedMm?'mm':null;
+    const basis=native?'native scanner contract':info.format==='glb'?'glTF 2.0 scene metres':info.hasDeclaredUnit?'PLY header':confirmedMm?'operator confirmed millimetre export':'unknown';
+    if(!Object.hasOwn(factors,unit))return {unit:null,basis,usable:false,reason:info.hasDeclaredUnit?'The scan declares an unsupported unit.':'This PLY has no units. Export as GLB for automatic scale, or confirm a known millimetre export.'};
     const span=Math.max(...box.span)*factors[unit];
     if(!Number.isFinite(span)||span<70||span>850)return {unit,basis,usable:false,reason:'Scan size is outside the head-scan screening range. Check export units and cropping.'};
     return {unit,basis,usable:true,reason:''};
@@ -74,8 +80,11 @@ const FaceFitRecord = (() => {
     for(const v of record.measurements)rows.push([record.participant,record.captureId,v.label,v.id,v.status,Number.isFinite(v.valueMm)?Number(v.valueMm.toFixed(3)):null,v.method,v.reason]);
     return rows.map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
   }
-  async function archive(scan,record){
-    return zip([['scan.ply',scan],['measurements.csv',new Blob([csv(record)],{type:'text/csv'})],['record.json',new Blob([JSON.stringify(record,null,2)+'\n'],{type:'application/json'})]],new Date(record.createdAt));
+  async function archive(scan,record,analysisPly){
+    const entries=[[record.rawScan.path,scan]];
+    if(analysisPly)entries.push(['scan.ply',analysisPly]);
+    entries.push(['measurements.csv',new Blob([csv(record)],{type:'text/csv'})],['record.json',new Blob([JSON.stringify(record,null,2)+'\n'],{type:'application/json'})]);
+    return zip(entries,new Date(record.createdAt));
   }
   return {inspect,bounds,scale,csv,archive};
 })();

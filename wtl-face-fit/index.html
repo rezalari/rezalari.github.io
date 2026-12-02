@@ -14,16 +14,19 @@
 <form id="participantForm" novalidate><label class="field" for="participant">Participant code<input id="participant" name="participant" placeholder="e.g. P001" maxlength="48" required autocapitalize="none" autocomplete="off" spellcheck="false" enterkeyhint="go"></label><button id="start" type="submit">Start scan</button></form>
 <p id="welcomeError" class="note err" role="status"></p></section>
 <section id="scanner" hidden><div class="codeTag"></div><h1>Take one 3D scan</h1>
-<div id="safariGuide"><p>Open <strong>Heges</strong> on this iPhone. Keep the participant still and sweep the front camera around the head, including the ears, crown and jaw.</p><p class="hint">Export a <strong>coloured PLY</strong> in <strong>millimetres</strong> to Files. Return here and select it.</p>
-<label class="button fileButton">Choose finished scan<input id="plyFile" class="screenreader" type="file" accept=".ply,application/octet-stream"></label>
-<details class="details"><summary>First time on this iPhone?</summary><p>Install Heges and enable its paid 3D scanner. Set iPhone Settings → Apps → Heges → Exported Model Units to millimetres once. Use the Face ID scanner.</p><p><a href="https://apps.apple.com/ca/app/heges-3d-scanner/id1382310112" target="_blank" rel="noopener noreferrer">Get Heges</a></p><p id="nativeLaunchWrap" hidden>Lab phones with the WTL app installed can <a id="nativeLaunch" href="#">open the WTL scanner</a>.</p></details></div>
+<div id="safariGuide"><p>Open <strong>Fuse 3D</strong> and choose <strong>TrueDepth</strong>. Have the participant sit still while you move the front camera slowly around the head. Include both ears, the crown and under the jaw.</p>
+<p class="hint">Finish the scan, export it as <strong>GLB</strong> and save it to <strong>Files</strong>. Then choose it here.</p>
+<label class="button fileButton">Choose finished scan<input id="plyFile" class="screenreader" type="file"></label>
+<p class="note">First scan on this phone? <a href="https://apps.apple.com/ca/app/fuse-3d/id6796868071" target="_blank" rel="noopener noreferrer">Get Fuse 3D free</a> (iOS 26 or later).</p>
+<details class="details"><summary>Other scan options</summary><p>You can also import a PLY. Its header must specify the units for automatic measurements, or you can confirm a known millimetre export after import.</p><p id="nativeLaunchWrap" hidden>Lab phones with the WTL app installed can <a id="nativeLaunch" href="#">open the WTL scanner</a>.</p></details></div>
 <div id="appGuide" hidden><p class="hint">Keep the participant still. Include both ears, the crown and the jaw in the sweep.</p><button id="retake" type="button">Open camera</button></div>
 <p id="scanError" class="note err" role="status"></p><button class="secondary" id="changeCode" type="button">Change participant code</button></section>
 <section id="processing" hidden><div class="codeTag"></div><h1>Preparing record</h1><progress id="progress" aria-label="Processing scan"></progress><p id="progressText" class="status hint" role="status" aria-live="polite">Reading your scan…</p><p class="note">Keep this page open.</p></section>
 <section id="finished" hidden><div class="codeTag"></div><h1 id="resultHeading">Scan ready</h1><p id="summary" class="hint"></p><button type="button" id="save">Save participant ZIP</button><button type="button" class="secondary" id="next" hidden>Next participant</button>
 <p id="saveStatus" class="note" role="status" aria-live="polite"></p>
+<details class="details" id="unitHelp" hidden><summary>I know this PLY was exported in millimetres</summary><p>Check the scanner’s export setting first. Choosing the wrong unit changes every measurement.</p><button type="button" class="secondary" id="useMm">Use confirmed millimetres</button></details>
 <details class="details"><summary>View results</summary><ul class="results" id="outcomes"></ul><p id="reviewInfo"></p></details></section>
 <noscript>Enable JavaScript to prepare a participant record.</noscript>
 </div></main>
-<script src="./ply.js"></script><script src="./record.js"></script><script src="./auto-face.js"></script><script src="./head-geometry.js"></script><script src="./intake.js"></script>
+<script src="./ply.js"></script><script src="./glb.js"></script><script src="./record.js?v=3"></script><script src="./auto-face.js"></script><script src="./head-geometry.js"></script><script src="./intake.js?v=3"></script>
 </body></html>

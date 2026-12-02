@@ -74,22 +74,29 @@
       'The CSV lists unavailable measurements and their reasons. WTL can review the original scan later.';
   }
   function timestamp(){return new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');}
-  async function processFile(file,source){
+  async function processFile(file,source,confirmedMm=false){
     if(stage!=='scanner'||!participant)throw Error('Enter a participant code before adding a scan.');
-    if(!file||file.size<=0||file.size>0xe0000000)throw Error('Choose a non-empty PLY smaller than 3.5 GiB.');
+    if(!file||file.size<=0||file.size>0xe0000000)throw Error('Choose a non-empty scan smaller than 3.5 GiB.');
     setStage('processing');progress('Checking the scan…');
     let header;
     try{header=await FaceFitRecord.inspect(file);}catch(e){setStage('scanner');throw e;}
     sourceFile=file;completedSave=false;archive=null;
     const captureId=timestamp()+'-'+(globalThis.crypto?.randomUUID?.().slice(0,8)||Math.random().toString(36).slice(2,10));
     archiveName='WTL-'+participant+'-'+captureId+'.zip';
-    record={schema:'wtl-face-fit-2',participant,captureId,createdAt:new Date().toISOString(),source,sourceFilename:file.name,
-      rawScan:{path:'scan.ply',bytes:file.size,...header},scale:null,modelBounds:null,analysisNote:'',landmarkQuality:null,measurements:[]};
+    const glb=header.format==='glb';
+    let analysisPly=null;
+    record={schema:'wtl-face-fit-3',participant,captureId,createdAt:new Date().toISOString(),source,sourceFilename:file.name,
+      rawScan:{path:'scan.'+header.format,bytes:file.size,...header},scale:null,modelBounds:null,analysisNote:'',landmarkQuality:null,measurements:[]};
     try{
       if(file.size>128*1024*1024)throw Error('This scan exceeds the on-device analysis size limit. The full original is preserved.');
       progress('Reading the 3D surface…');
-      const data=PlyReader.read(await file.arrayBuffer());
-      record.modelBounds=FaceFitRecord.bounds(data.positions);record.scale=FaceFitRecord.scale(header,record.modelBounds,source);
+      const bytes=await file.arrayBuffer();
+      const data=glb?await GlbScan.read(bytes):PlyReader.read(bytes);
+      if(glb){
+        analysisPly=GlbScan.toPly(data);
+        record.analysisSurface={path:'scan.ply',unit:'m',vertexCount:data.positions.length/3,faceCount:(data.indices?.length||0)/3};
+      }
+      record.modelBounds=FaceFitRecord.bounds(data.positions);record.scale=FaceFitRecord.scale(header,record.modelBounds,source,confirmedMm);
       if(!record.scale.usable)throw Error(record.scale.reason);
       if(!window.WTLFaceAuto)throw Error('The automatic analysis module could not load.');
       progress('Locating facial landmarks…');
@@ -112,11 +119,12 @@
     }
     const ids=new Set(record.measurements.map(r=>r.id));record.measurements.push(...pending().filter(r=>!ids.has(r.id)));
     progress('Packing the original scan and results…');
-    try{archive=await FaceFitRecord.archive(file,record);}catch(e){record.analysisNote+=' ZIP preparation failed on this device.';}
+    try{archive=await FaceFitRecord.archive(file,record,analysisPly);}catch(e){record.analysisNote+=' ZIP preparation failed on this device.';}
     el('saveStatus').textContent='';el('next').hidden=true;el('save').hidden=false;el('save').disabled=false;
-    el('save').textContent=archive?'Save participant ZIP':'Save original PLY';
+    el('save').textContent=archive?'Save participant ZIP':'Save original scan';
+    el('unitHelp').hidden=glb||header.hasDeclaredUnit||native||confirmedMm||record.scale?.basis!=='unknown';
     el('resultHeading').textContent='Scan ready';setStage('finished');summarise();
-    if(!archive)el('summary').textContent='The phone could not package this scan. Save the original PLY for WTL to process.';
+    if(!archive)el('summary').textContent='The phone could not package this scan. Save the original for WTL to process.';
     if(native&&archive)await save();
   }
   function download(blob,name){
@@ -144,7 +152,7 @@
         el('saveStatus').textContent='Saved in Files → On My iPhone → WTL Face Fit'+(typeof location==='string'?' → '+location:'.');
         el('save').hidden=true;
       }else{
-        download(archive||sourceFile,archive?archiveName:'WTL-'+participant+'-scan.ply');
+        download(archive||sourceFile,archive?archiveName:'WTL-'+participant+'-'+record.rawScan.path);
         el('saveStatus').textContent='Check Files → Downloads (or your selected download folder) before starting another participant.';
       }
       completedSave=true;forget();el('next').hidden=false;
@@ -153,7 +161,12 @@
   }
   el('plyFile').onchange=async e=>{
     const file=e.target.files[0];e.target.value='';if(!file)return;el('scanError').textContent='';
-    try{await processFile(file,'Heges / PLY import');}catch(err){el('scanError').textContent=err.message;}
+    try{await processFile(file,'Local file import');}catch(err){el('scanError').textContent=err.message;}
+  };
+  el('useMm').onclick=async()=>{
+    if(stage!=='finished'||saving||el('unitHelp').hidden)return;
+    setStage('scanner');
+    try{await processFile(sourceFile,'Local file import',true);}catch(err){el('scanError').textContent=err.message;}
   };
   el('save').onclick=save;
   el('next').onclick=()=>{if(!completedSave||saving)return;sourceFile=null;record=null;archive=null;participant='';incoming=null;completedSave=false;forget();el('participant').value='';el('saveStatus').textContent='';el('outcomes').replaceChildren();el('welcomeError').textContent='';setStage('welcome');el('participant').focus();};
