@@ -6,7 +6,6 @@ permissions:
   contents: read
 jobs:
   build:
-    if: github.event.head_commit.message != 'Publish existing WTL scanner build'
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -45,35 +44,3 @@ jobs:
           path: ${{ runner.temp }}/WTL-Face-Fit-unsigned.ipa
           if-no-files-found: error
           retention-days: 7
-
-  share-pilot:
-    if: github.event.head_commit.message == 'Publish existing WTL scanner build'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      actions: read
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      REPO: ${{ github.repository }}
-      EXPECTED_SHA: 4f4bf06cf54e2d3bf0d9ab9f708409b69a1e35e7
-      RUN_ID: '46790309212'
-      TAG: wtl-face-fit-pilot-4f4bf06
-    steps:
-      - name: Publish the verified unsigned WTL app for personal-device testing
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          for attempt in $(seq 1 70); do
-            gh api "repos/$REPO/actions/runs/$RUN_ID" > build.json
-            test "$(jq -r .head_sha build.json)" = "$EXPECTED_SHA"
-            if [ "$(jq -r .status build.json)" = completed ]; then break; fi
-            sleep 10
-          done
-          test "$(jq -r .conclusion build.json)" = success
-          artifact_id=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "WTL-Face-Fit-unsigned" and .expired == false) | .id')
-          test -n "$artifact_id"
-          gh api "repos/$REPO/actions/artifacts/$artifact_id/zip" > artifact.zip
-          unzip -p artifact.zip WTL-Face-Fit-unsigned.ipa > WTL-Face-Fit-unsigned.ipa
-          unzip -tq WTL-Face-Fit-unsigned.ipa
-          gh release create "$TAG" WTL-Face-Fit-unsigned.ipa --repo "$REPO" --target "$EXPECTED_SHA" --prerelease --latest=false --title "WTL Face Fit iPhone pilot" --notes "Unsigned iPhone test build. Personal-device signing is required. Capture files stay on the phone. Physical accuracy and repeatability require validation."
