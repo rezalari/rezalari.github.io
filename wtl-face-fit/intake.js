@@ -2,7 +2,7 @@
 (() => {
   const el=id=>document.getElementById(id);
   const native=window.webkit?.messageHandlers?.faceFit;
-  const stages=['welcome','scanner','processing','finished'];
+  const stages=['welcome','scanner','inspection','processing','finished'];
   const codePattern=/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/;
   let participant='',stage='welcome',record=null,archive=null,archiveName='',sourceFile=null,incoming=null;
   let completedSave=false, saving=false;
@@ -33,7 +33,7 @@
   function setParticipant(s){
     const code=String(s??'').trim();
     if(!codePattern.test(code))throw Error('Use a code such as P001. Letters, numbers, hyphens and underscores are allowed.');
-    if(stage==='processing'||(stage==='finished'&&!completedSave))throw Error('Finish or save the current participant record first.');
+    if(stage==='inspection'||stage==='processing'||(stage==='finished'&&!completedSave))throw Error('Finish or save the current participant record first.');
     participant=code;el('participant').value=code;el('scanError').textContent='';remember();setStage('scanner');
   }
   function progress(message){if(stage==='processing')el('progressText').textContent=message;}
@@ -74,6 +74,24 @@
       'The CSV lists unavailable measurements and their reasons. WTL can review the original scan later.';
   }
   function timestamp(){return new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');}
+  async function inspectShape(data,bounds){
+    setStage('inspection');
+    const canvas=el('shapeCanvas');canvas.hidden=false;
+    let preview=null;
+    try{preview=ScanPreview.open(canvas,data,bounds);}catch{}
+    canvas.hidden=!preview;el('zoomControls').hidden=!preview;
+    el('shapeHint').textContent=preview
+      ?'Drag to rotate. Check for a single nose outline, continuous cheeks and visible ears wherever you need strap measurements.'
+      :'This browser could not display the shape. Check the model in your scanner before using it.';
+    el('shapeNote').textContent=data.indices?.length?'':'This scan consists of individual depth samples.';
+    el('zoomIn').onclick=()=>preview?.changeZoom(1.3);el('zoomOut').onclick=()=>preview?.changeZoom(1/1.3);
+    const accepted=await new Promise(resolve=>{
+      el('acceptShape').onclick=()=>resolve(true);el('retryShape').onclick=()=>resolve(false);
+    });
+    el('acceptShape').onclick=el('retryShape').onclick=el('zoomIn').onclick=el('zoomOut').onclick=null;
+    preview?.close();
+    return accepted?{status:'operator_accepted',previewAvailable:Boolean(preview),time:new Date().toISOString()}:null;
+  }
   async function processFile(file,source,confirmedMm=false){
     if(stage!=='scanner'||!participant)throw Error('Enter a participant code before adding a scan.');
     if(!file||file.size<=0||file.size>0xe0000000)throw Error('Choose a non-empty scan smaller than 3.5 GiB.');
@@ -97,6 +115,14 @@
         record.analysisSurface={path:'scan.ply',unit:'m',vertexCount:data.positions.length/3,faceCount:(data.indices?.length||0)/3};
       }
       record.modelBounds=FaceFitRecord.bounds(data.positions);record.scale=FaceFitRecord.scale(header,record.modelBounds,source,confirmedMm);
+      const review=await inspectShape(data,record.modelBounds);
+      if(!review){
+        sourceFile=null;record=null;archive=null;setStage('scanner');
+        el('scanError').textContent='The original stays in Files. Choose a new scan for '+participant+'.';
+        if(native)startNative();
+        return;
+      }
+      record.surfaceReview=review;setStage('processing');
       if(!record.scale.usable)throw Error(record.scale.reason);
       if(!window.WTLFaceAuto)throw Error('The automatic analysis module could not load.');
       progress('Locating facial landmarks…');
@@ -123,7 +149,7 @@
     el('saveStatus').textContent='';el('next').hidden=true;el('save').hidden=false;el('save').disabled=false;
     el('save').textContent=archive?'Save participant ZIP':'Save original scan';
     el('unitHelp').hidden=glb||header.hasDeclaredUnit||native||confirmedMm||record.scale?.basis!=='unknown';
-    el('resultHeading').textContent='Scan ready';setStage('finished');summarise();
+    el('resultHeading').textContent=record.measurements.some(r=>Number.isFinite(r.valueMm))?'Scan ready':'Measurements need review';setStage('finished');summarise();
     if(!archive)el('summary').textContent='The phone could not package this scan. Save the original for WTL to process.';
     if(native&&archive)await save();
   }
