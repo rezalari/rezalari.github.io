@@ -17,9 +17,7 @@ jobs:
         run: |
           unzip -q wtl-face-fit/FaceFit-iOS.zip -d "$RUNNER_TEMP/scanner"
           cd "$RUNNER_TEMP/scanner/FaceFit-iOS"
-          mkdir -p Vendor
-          git clone --filter=blob:none --no-checkout https://github.com/StandardCyborg/StandardCyborgCocoa.git Vendor/StandardCyborgCocoa
-          git -C Vendor/StandardCyborgCocoa checkout --detach 8c3bc698944ec41edaa6f627db15a6573e8e2af2
+          bash Setup-Mac.command --prepare-only
           xcodebuild -version
       - name: Build for iPhone
         run: |
@@ -31,7 +29,14 @@ jobs:
           cp -R "$RUNNER_TEMP/build/Build/Products/Release-iphoneos/FaceFit.app" "$RUNNER_TEMP/package/Payload/"
           cd "$RUNNER_TEMP/package"
           plutil -lint Payload/FaceFit.app/Info.plist
-          lipo -verify_arch arm64 Payload/FaceFit.app/FaceFit
+          lipo Payload/FaceFit.app/FaceFit -verify_arch arm64
+          for name in StandardCyborgFusion StandardCyborgUI; do
+            test -f "Payload/FaceFit.app/Frameworks/$name.framework/$name"
+            lipo "Payload/FaceFit.app/Frameworks/$name.framework/$name" -verify_arch arm64
+          done
+          test -d Payload/FaceFit.app/StandardCyborg_StandardCyborgFusion.bundle
+          test -d Payload/FaceFit.app/StandardCyborgUI_StandardCyborgUI.bundle
+          otool -L Payload/FaceFit.app/FaceFit
           zip -qr "$RUNNER_TEMP/WTL-Face-Fit-unsigned.ipa" Payload
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
