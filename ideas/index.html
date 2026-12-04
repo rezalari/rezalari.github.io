@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta name="referrer" content="no-referrer">
+<title>Ideas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f3f2ee;--ink:#141414;--grey:#6b6a66;--line:#d6d4cc;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{--paper:#111110;--ink:#f3f2ee;--grey:#9a988f;--line:#33322f;--bad:#ff8a80}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.5 "Geist","Segoe UI",system-ui,sans-serif;display:grid;place-items:center;padding:24px;-webkit-font-smoothing:antialiased}
+main{width:100%;max-width:380px}
+h1{font:400 clamp(64px,22vw,112px)/.9 "Anton","Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.01em;margin:0 0 28px}
+form{border-top:2px solid var(--ink);padding-top:20px;display:grid;gap:10px}
+label{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--grey)}
+.row{display:flex;gap:8px}
+input{flex:1;min-width:0;font:500 17px/1 "Geist",system-ui,sans-serif;color:var(--ink);background:transparent;border:1.5px solid var(--ink);border-radius:0;padding:14px 12px}
+button{font:600 15px/1 "Geist",system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--paper);background:var(--ink);border:1.5px solid var(--ink);border-radius:0;padding:0 20px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+input:focus-visible,button:focus-visible{outline:3px solid var(--grey);outline-offset:2px}
+#m{min-height:22px;margin:2px 0 0;font-size:14px;color:var(--bad)}
+main[hidden]{display:none}
+</style>
+</head>
+<body>
+<main id="gate" hidden>
+  <h1>Ideas</h1>
+  <form id="f" autocomplete="off">
+    <label for="p">Password</label>
+    <div class="row"><input id="p" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required><button id="b">Open</button></div>
+    <p id="m" role="alert"></p>
+  </form>
+</main>
+<script>
+(function(){
+  var D={"k":"ideas","n":600000,"s":"sTuCEzkZIzw9z/ygnZ87RQ==","i":"zcQPeLsIjz50QmUJ","c":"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"};
+  var KEY="ideas-key-"+D.k, enc=new TextEncoder(), gate=document.getElementById("gate");
+  function b64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+  function toB64(u){var s="";for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
+  function derive(pw){
+    return crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveBits"])
+      .then(function(k){return crypto.subtle.deriveBits({name:"PBKDF2",salt:b64(D.s),iterations:D.n,hash:"SHA-256"},k,256)})
+      .then(function(bits){return new Uint8Array(bits)});
+  }
+  function open(raw){
+    return crypto.subtle.importKey("raw",raw,"AES-GCM",false,["decrypt"])
+      .then(function(k){return crypto.subtle.decrypt({name:"AES-GCM",iv:b64(D.i)},k,b64(D.c))})
+      .then(function(buf){
+        try{localStorage.setItem(KEY,toB64(raw))}catch(e){}
+        var html=new TextDecoder().decode(buf);
+        document.open();document.write(html);document.close();
+      });
+  }
+  function show(msg){gate.hidden=false;document.getElementById("m").textContent=msg||"";var p=document.getElementById("p");p.value="";p.focus()}
+  function tryPw(pw){
+    var b=document.getElementById("b");b.disabled=true;
+    return derive(pw).then(open).catch(function(){b.disabled=false;show("Wrong password.")});
+  }
+  document.getElementById("f").addEventListener("submit",function(e){e.preventDefault();var v=document.getElementById("p").value.trim();if(v)tryPw(v)});
+  if(!window.crypto||!crypto.subtle){show("This browser cannot open the page. Use a current browser over https.");return}
+  function fromHash(){
+    var h=location.hash.match(/^#p=(.+)$/);
+    if(!h) return false;
+    try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+    tryPw(decodeURIComponent(h[1]));return true;
+  }
+  window.addEventListener("hashchange",fromHash);
+  if(fromHash()) return;
+  var saved=null;try{saved=localStorage.getItem(KEY)}catch(e){}
+  if(saved){open(b64(saved)).catch(function(){try{localStorage.removeItem(KEY)}catch(e){}show("")})}
+  else show("");
+})();
+</script>
+</body>
+</html>
