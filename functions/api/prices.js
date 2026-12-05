@@ -2,8 +2,8 @@
 // Storage: one key-value namespace bound to this Pages project as PRICES.
 // Each caller sends a key in the "x-key" header. Only SHA-256 hashes of the keys are kept here; the keys themselves
 // are inside the encrypted pages. A product key reads that product's multiple. The owner key reads and writes all.
-const HASH = {"admin":"6e2b788fe78096ff0e7840494cfc208abf4f1f63e6aa1fb52d1e639bfd72fec3","friends":"3ad178d4327a580340d09146a73c0581c0d53040ca152418d103ef00818be668","demo":"973372f04393b170563b3531a15aa6828a2654f9c2eeef1e7e9e1f308305581b","solace":"8a4ab933b643cd026e84e04ead3ae61101774f4dbc5e913cd9561ad31769f1ab","sanctum":"36e7705e5375bba0b169f54f7ada108967af5c5d5251e78524aa80590fe0e44f"};
-const DEF = {"friends":2,"demo":3,"solace":2,"sanctum":1.75};
+const HASH = {"admin":"6e2b788fe78096ff0e7840494cfc208abf4f1f63e6aa1fb52d1e639bfd72fec3","friends":"3ad178d4327a580340d09146a73c0581c0d53040ca152418d103ef00818be668","demo":"973372f04393b170563b3531a15aa6828a2654f9c2eeef1e7e9e1f308305581b","solace":"8a4ab933b643cd026e84e04ead3ae61101774f4dbc5e913cd9561ad31769f1ab","sanctum":"36e7705e5375bba0b169f54f7ada108967af5c5d5251e78524aa80590fe0e44f","citadel":"e9866154c8363aacb56e8164d6360139ab1d1416b4d461e5e7bdb7afd1e349bb"};
+const DEF = {"friends":2,"demo":3,"solace":2,"sanctum":1.75,"citadel":2};
 const KEYS = Object.keys(DEF);
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex" } });
