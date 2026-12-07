@@ -1,7 +1,7 @@
 // The investor brief at /projects/regenerative/. Built by Off-Grid-RV/publish_public_brief.mjs from this template; edit it there.
 // The brief itself is encrypted in /projects/regenerative/brief.bin. Its key lives only in the key-value store (PRICES binding,
 // key "brief:key"), and it is handed out only to a visitor who proved an email address with a 6-digit code and gave consent.
-// Codes go out through Resend: the Pages project needs a secret named RESEND_KEY, and rezalarimi.com verified in Resend.
+// Codes go out through Resend (account connected 2026-12-07): secret RESEND_KEY in the Pages project reza-larimi, rezalarimi.com verified in Resend.
 const ADMIN_HASH = "8fbb6e1a8e7854aeb42b99f56f2035f01ca2fba28654fa1bda59d93c64b0e2ae";
 const FROM = "Reza Larimi <brief@rezalarimi.com>";
 const CONSENT = "Pressed Send code: accepted all cookies, the recording of email, location, device and reading activity, and the Terms and Conditions with the non-disclosure agreement.";
