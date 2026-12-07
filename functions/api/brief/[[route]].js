@@ -31,7 +31,7 @@ async function send(env, to, subject, text, html) {
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: "Bearer " + env.RESEND_KEY, "content-type": "application/json" },
-    body: JSON.stringify({ from: FROM, to: [to], subject, text, html }),
+    body: JSON.stringify({ from: FROM, to: [to], subject, text, html, headers: { "X-Entity-Ref-ID": rand(8) } }),
   });
   if (!r.ok) throw new Error("mail " + r.status);
 }
@@ -69,8 +69,9 @@ async function start(req, env) {
   const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
   await kv.put("brief:code:" + email, JSON.stringify({ code, tries: 0 }), { expirationTtl: 600 });
   try {
-    await send(env, email, "Your code: " + code, "Your code to open the brief is " + code + ". It works for 10 minutes.\n\nReza Larimi\nrezalarimi.com",
-      "<div style=\"font:16px/1.5 sans-serif\"><p>Your code to open the brief:</p><p style=\"font:700 32px/1 sans-serif;letter-spacing:6px\">" + code + "</p><p style=\"color:#666\">It works for 10 minutes.</p><p>Reza Larimi<br>rezalarimi.com</p></div>");
+    await send(env, email, code + " is your code for the investor brief",
+      "Hello,\n\nYour code to open the Regenerative ecosystem investor brief is " + code + ".\n\nIt works for 10 minutes. If you did not ask for it, you can ignore this email.\n\nReza Larimi\nrezalarimi.com",
+      "<!doctype html><html><body style=\"margin:0;padding:24px;font:16px/1.5 Arial,sans-serif;color:#141414\"><p>Hello,</p><p>Your code to open the Regenerative ecosystem investor brief is:</p><p style=\"font:700 30px/1 Arial,sans-serif;letter-spacing:6px;margin:18px 0\">" + code + "</p><p>It works for 10 minutes. If you did not ask for it, you can ignore this email.</p><p>Reza Larimi<br>rezalarimi.com</p></body></html>");
   } catch {
     return json({ error: "We could not send the code. Please check the address." }, 502);
   }
