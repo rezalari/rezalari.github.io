@@ -1,9 +1,9 @@
-// Quote requests from the visitor product pages (/ideas/aeon-rv/, /ideas/citadel-box/, /ideas/aeon-bike/).
+// Quote requests from the visitor product pages (/ideas/aeon-rv/, /ideas/aeon-box/, /ideas/aeon-bike/).
 // Built into Personal-Site/functions/api/rfq/[[route]].js by Off-Grid-RV/publish_ideas.mjs; edit it here.
 // A request is accepted only from an email address proven with a 6-digit code. Codes and alerts go out through Resend
 // (secret RESEND_KEY in the Pages project). The owner alert goes to the address stored under "brief:notify" in the PRICES store.
 const FROM = "Reza Larimi <quotes@rezalarimi.com>";
-const PRODUCTS = { aeon: "Aeon RV", box: "Citadel Box", ebike: "Aeon Bike" };
+const PRODUCTS = { aeon: "Aeon RV", box: "Aeon Box", ebike: "Aeon Bike" };
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex" } });
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
