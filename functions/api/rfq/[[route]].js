@@ -2,7 +2,7 @@
 // Built into Personal-Site/functions/api/rfq/[[route]].js by Off-Grid-RV/publish_ideas.mjs; edit it here.
 // A request is accepted only from an email address proven with a 6-digit code. Codes and alerts go out through Resend
 // (secret RESEND_KEY in the Pages project). The owner alert goes to the address stored under "brief:notify" in the PRICES store.
-const FROM = "Reza Larimi <quotes@rezalarimi.com>";
+const FROM = "Aeon Quotes <quotes@rezalarimi.com>";
 const PRODUCTS = { aeon: "Aeon RV", box: "Aeon Box", ebike: "Aeon Bike" };
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex" } });
@@ -41,8 +41,8 @@ async function start(req, env) {
   await kv.put("rfq:code:" + email, JSON.stringify({ code, tries: 0 }), { expirationTtl: 600 });
   try {
     await send(env, email, code + " is your code to send your quote request",
-      "Hello,\n\nYour code to send your quote request is " + code + ".\n\nIt works for 10 minutes. If you did not ask for it, you can ignore this email.\n\nReza Larimi\nrezalarimi.com",
-      "<!doctype html><html><body style=\"margin:0;padding:24px;font:16px/1.5 Arial,sans-serif;color:#141414\"><p>Hello,</p><p>Your code to send your quote request is:</p><p style=\"font:700 30px/1 Arial,sans-serif;letter-spacing:6px;margin:18px 0\">" + code + "</p><p>It works for 10 minutes. If you did not ask for it, you can ignore this email.</p><p>Reza Larimi<br>rezalarimi.com</p></body></html>");
+      "Hello,\n\nYour code to send your quote request is " + code + ".\n\nIt works for 10 minutes. If you did not ask for it, you can ignore this email.\n\nAeon\nrezalarimi.com",
+      "<!doctype html><html><body style=\"margin:0;padding:24px;font:16px/1.5 Arial,sans-serif;color:#141414\"><p>Hello,</p><p>Your code to send your quote request is:</p><p style=\"font:700 30px/1 Arial,sans-serif;letter-spacing:6px;margin:18px 0\">" + code + "</p><p>It works for 10 minutes. If you did not ask for it, you can ignore this email.</p><p>Aeon<br>rezalarimi.com</p></body></html>");
   } catch (e) {
     return json({ error: "We could not send the code. Please check the address." }, 502);
   }
@@ -76,8 +76,8 @@ async function submit(req, env, ctx) {
   const to = await kv.get("brief:notify");
   if (to) ctx.waitUntil(send(env, to, "Quote request: " + r.product + ", " + r.email, t, h, r.email).catch(() => {}));
   ctx.waitUntil(send(env, r.email, "We have your quote request: " + r.product,
-    "Hello" + (r.name ? " " + r.name : "") + ",\n\nThank you. We have your request for the " + r.product + ":\n" + r.build + "\nEstimated price shown: " + r.price + "\n\nWe will reply to this address with a quote.\n\nReza Larimi\nrezalarimi.com",
-    "<!doctype html><html><body style=\"margin:0;padding:24px;font:16px/1.5 Arial,sans-serif;color:#141414\"><p>Hello" + esc(r.name ? " " + r.name : "") + ",</p><p>Thank you. We have your request for the " + esc(r.product) + ":</p><p style=\"color:#444\">" + esc(r.build) + "<br>Estimated price shown: " + esc(r.price) + "</p><p>We will reply to this address with a quote.</p><p>Reza Larimi<br>rezalarimi.com</p></body></html>").catch(() => {}));
+    "Hello" + (r.name ? " " + r.name : "") + ",\n\nThank you. We have your request for the " + r.product + ":\n" + r.build + "\nEstimated price shown: " + r.price + "\n\nWe will reply to this address with a quote.\n\nAeon\nrezalarimi.com",
+    "<!doctype html><html><body style=\"margin:0;padding:24px;font:16px/1.5 Arial,sans-serif;color:#141414\"><p>Hello" + esc(r.name ? " " + r.name : "") + ",</p><p>Thank you. We have your request for the " + esc(r.product) + ":</p><p style=\"color:#444\">" + esc(r.build) + "<br>Estimated price shown: " + esc(r.price) + "</p><p>We will reply to this address with a quote.</p><p>Aeon<br>rezalarimi.com</p></body></html>").catch(() => {}));
   return json({ ok: true, id });
 }
 
