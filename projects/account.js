@@ -9,7 +9,7 @@
   if (window.Acct) return;
   var CSS = ''
     + '.ac-back{position:fixed;inset:0;z-index:2147483000;background:rgba(15,18,20,.55);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:14px;opacity:0;transition:opacity .18s}'
-    + '.ac-back.on{opacity:1}'
+    + '.ac-back[hidden]{display:none!important}.ac-back.on{opacity:1}'
     + '.ac{position:relative;width:min(440px,100%);max-height:calc(100vh - 28px);overflow:auto;background:var(--card,#fff);color:var(--ink,#141414);border:1px solid var(--line,#e2e2dc);border-radius:20px;box-shadow:0 24px 70px rgba(0,0,0,.28);padding:28px 24px 22px;font-family:inherit;transform:translateY(10px) scale(.98);transition:transform .22s cubic-bezier(.2,.8,.2,1)}'
     + '.ac-back.on .ac{transform:none}'
     + '.ac [hidden]{display:none!important}'
