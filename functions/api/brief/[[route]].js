@@ -114,7 +114,9 @@ async function verify(req, env, ctx) {
     const [t, h] = table([["Name", sess.name], ["Email", email], ["Signed up on", PRODUCTS[what]], ["When", vancouver() + " Vancouver time"], ["Place", place], ["Network", w.network],
       ["Device", device(w.ua)], ["Language", sess.info.lang], ["Came from", sess.info.ref || "Direct link"], ["Campaign", sess.info.utm]]);
     const to = await kv.get("brief:notify");
-    if (to && env.RESEND_KEY) ctx.waitUntil(send(env, to, "Sign-up: " + (sess.name ? sess.name + ", " : "") + email + " on " + PRODUCTS[what] + (place ? " (" + place + ")" : ""), t, h).catch(() => {}));
+    const who = sess.name || "Someone", intro = who + " signed up on the " + PRODUCTS[what] + " page" + (w.city ? " from " + w.city : "") + " and can now see prices.";
+    if (to && env.RESEND_KEY) ctx.waitUntil(send(env, to, "New sign-up on " + PRODUCTS[what] + ": " + who + (w.city ? " from " + w.city : ""), intro + "\n\n" + t + "\n\nAeon\nrezalarimi.com",
+      "<!doctype html><html><body style=\"margin:0;padding:24px;font:15px/1.5 Arial,sans-serif;color:#141414\"><p>" + esc(intro) + "</p>" + h + "<p style=\"margin-top:18px;color:#666\">Aeon<br>rezalarimi.com</p></body></html>").catch(() => {}));
   }
   return json({ ok: true }, 200, { "set-cookie": "rb_s=" + s + "; Path=/; Max-Age=" + 30 * DAY + "; HttpOnly; Secure; SameSite=Lax" });
 }

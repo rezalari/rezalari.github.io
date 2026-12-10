@@ -88,8 +88,11 @@ async function submit(req, env, ctx) {
   const rows = [["Product", r.product], ["Email", r.email], ["Name", r.name], ["Phone", r.phone], ["Their build", r.build], ["Estimated price shown", r.price], ["Message", r.note], ["Sent", vancouver() + " Vancouver time"], ["From", r.place], ["Request number", id]].filter((x) => x[1]);
   const t = rows.map(([k, v]) => k + ": " + v).join("\n");
   const h = "<table style=\"font:14px/1.5 sans-serif;border-collapse:collapse\">" + rows.map(([k, v]) => "<tr><td style=\"padding:3px 14px 3px 0;color:#666;vertical-align:top\">" + esc(k) + "</td><td style=\"padding:3px 0;white-space:pre-wrap\">" + esc(v) + "</td></tr>").join("") + "</table>";
+  const who = r.name || "A visitor";
+  const intro = who + " asked for a quote on the " + r.product + ". Reply to this email to answer them directly.";
   const to = await kv.get("brief:notify");
-  if (to) ctx.waitUntil(send(env, to, "Quote request: " + r.product + ", " + r.email, t, h, r.email).catch(() => {}));
+  if (to) ctx.waitUntil(send(env, to, "New quote request for " + r.product + " from " + who, intro + "\n\n" + t + "\n\nAeon\nrezalarimi.com",
+    "<!doctype html><html><body style=\"margin:0;padding:24px;font:15px/1.5 Arial,sans-serif;color:#141414\"><p>" + esc(intro) + "</p>" + h + "<p style=\"margin-top:18px;color:#666\">Aeon<br>rezalarimi.com</p></body></html>", r.email).catch(() => {}));
   ctx.waitUntil(send(env, r.email, "We have your quote request: " + r.product,
     "Hello" + (r.name ? " " + r.name : "") + ",\n\nThank you. We have your request for the " + r.product + ":\n" + r.build + "\nEstimated price shown: " + r.price + "\n\nWe will reply to this address with a quote.\n\nAeon\nrezalarimi.com",
     "<!doctype html><html><body style=\"margin:0;padding:24px;font:16px/1.5 Arial,sans-serif;color:#141414\"><p>Hello" + esc(r.name ? " " + r.name : "") + ",</p><p>Thank you. We have your request for the " + esc(r.product) + ":</p><p style=\"color:#444\">" + esc(r.build) + "<br>Estimated price shown: " + esc(r.price) + "</p><p>We will reply to this address with a quote.</p><p>Aeon<br>rezalarimi.com</p></body></html>").catch(() => {}));
