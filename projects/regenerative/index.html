@@ -123,6 +123,7 @@
   #code{letter-spacing:.4em;font-variant-numeric:tabular-nums;text-align:center;font-size:22px}
   .card .btn{width:100%;justify-content:center;margin-top:14px;cursor:pointer;font:500 16px var(--sans)}
   .card .btn[disabled]{opacity:.5;cursor:wait}
+  .card #go,.card #nda{margin-top:22px}
   .legal{margin-top:14px;font-size:13px;line-height:1.5;color:var(--ink-3)}
   .legal a{text-decoration:underline}
   .err{margin-top:12px;font-size:14px;color:#a3201b;min-height:1em}
@@ -159,18 +160,16 @@
     <div class="card">
       <div id="s1">
         <h2>Open the investor brief</h2>
-        <p class="lead">We send a 6-digit code to your email.</p>
-        <label class="field"><span>Email</span><input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@company.com"></label>
-        <button class="btn" id="send">Send code <span class="ar" aria-hidden="true">&rarr;</span></button>
-        <p class="legal">By pressing Send code you accept all cookies, the recording of your email, location, device and reading activity, and the <a href="terms/" target="_blank">Terms and Conditions</a>, which include a non-disclosure agreement.</p>
+        <p class="lead">Free sign-up with your name and email. We send you a 6-digit code; the brief opens as soon as it is right.</p>
+        <button class="btn" id="go" type="button">Sign up and open <span class="ar" aria-hidden="true">&rarr;</span></button>
+        <p class="legal">The brief is confidential. Signing up accepts the <a href="terms/" target="_blank">Terms and Conditions</a>, which include a non-disclosure agreement.</p>
       </div>
       <div id="s2" hidden>
-        <h2>Check your email</h2>
-        <p class="lead">Enter the code we sent to <b id="sent-to"></b>. It works for 10 minutes.</p>
-        <p class="legal" style="margin-top:10px">Not there in a minute? Check your junk or spam folder. Marking it "Not junk" helps next time.</p>
-        <label class="field"><span>Code</span><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></label>
-        <button class="btn" id="open">Open the brief <span class="ar" aria-hidden="true">&rarr;</span></button>
-        <button class="again" id="back" type="button">Use another email or send a new code</button>
+        <h2>One more step</h2>
+        <p class="lead">You are signed in as <b id="as"></b>. The brief is confidential: accept the non-disclosure agreement to open it.</p>
+        <button class="btn" id="nda" type="button">Accept and open <span class="ar" aria-hidden="true">&rarr;</span></button>
+        <p class="legal">By pressing Accept and open you agree to all cookies, the recording of your email, location, device and reading activity, and the <a href="terms/" target="_blank">Terms and Conditions</a>, which include a non-disclosure agreement.</p>
+        <button class="again" id="other" type="button">Use another email</button>
       </div>
       <p class="err" id="err" role="alert"></p>
     </div>
@@ -187,6 +186,7 @@
   </div>
 </div>
 
+<script src="/projects/account.js"></script>
 <script>
 (function(){
   var $=function(i){return document.getElementById(i)}, email="", open="", start=0, read=0, max=1, total=1, shared="", sent=false;
@@ -202,6 +202,7 @@
 
   function tryOpen(){
     return api("key").then(function(r){
+      if(!r.ok&&r.j.error==="nda"){ $("as").textContent=r.j.email||""; $("s1").hidden=true; $("s2").hidden=false; return false }
       if(!r.ok){ if(r.j.error&&r.j.error!=="locked") err(r.j.error); return false }
       return fetch("brief.bin",{cache:"no-store"}).then(function(x){return x.arrayBuffer()}).then(function(buf){
         var data=new Uint8Array(buf);
@@ -273,28 +274,18 @@
     if(s==="copy"){ (navigator.clipboard?navigator.clipboard.writeText(LINK):Promise.reject()).then(function(){e.target.textContent="Link copied"},function(){prompt("Copy this link",LINK)}) }
   });
 
-  // the two steps
-  $("send").addEventListener("click",function(){
-    var b=this, v=$("email").value.trim(); err("");
-    if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v)) return err("Please enter a valid email address.");
-    busy(b,true);
-    api("start",{email:v,consent:true}).then(function(r){
-      busy(b,false); if(!r.ok) return err(r.j.error||"Something went wrong. Please try again.");
-      email=v; $("sent-to").textContent=v; $("s1").hidden=true; $("s2").hidden=false; $("code").focus();
-    });
+  // sign-up (the shared one in /projects/account.js), then the non-disclosure agreement if the sign-up came from a product page
+  var LEGAL='By pressing Verify you accept all cookies, the recording of your email, location, device and reading activity, and the <a href="terms/" target="_blank">Terms and Conditions</a>, which include a non-disclosure agreement.';
+  $("go").addEventListener("click",function(){
+    err("");
+    Acct.signup({for:"brief",title:"Open the investor brief",lead:"We send a 6-digit code to your email. The brief opens as soon as it is right.",legal:LEGAL,done:"Opening the brief"})
+      .then(function(m){ if(m) return tryOpen() });
   });
-  $("email").addEventListener("keydown",function(e){ if(e.key==="Enter") $("send").click() });
-  $("code").addEventListener("keydown",function(e){ if(e.key==="Enter") $("open").click() });
-  $("back").addEventListener("click",function(){ $("s2").hidden=true; $("s1").hidden=false; $("code").value=""; err("") });
-  $("open").addEventListener("click",function(){
-    var b=this, c=$("code").value.replace(/\D/g,""); err("");
-    if(c.length!==6) return err("The code has 6 digits.");
-    busy(b,true);
-    var p=new URLSearchParams(location.search), utm=[];
-    p.forEach(function(v,k){ if(/^utm_|^ref$|^via$/.test(k)) utm.push(k+"="+v) });
-    api("verify",{email:email,code:c,info:{lang:navigator.language,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,screen:screen.width+"x"+screen.height,ref:document.referrer,utm:utm.join("&")}})
-      .then(function(r){ if(!r.ok){ busy(b,false); return err(r.j.error||"That code is not right.") } return tryOpen().then(function(){ busy(b,false) }) });
+  $("nda").addEventListener("click",function(){
+    var b=this; err(""); busy(b,true);
+    api("nda",{consent:true}).then(function(r){ if(!r.ok){ busy(b,false); return err(r.j.error||"Something went wrong. Please try again.") } return tryOpen().then(function(){ busy(b,false) }) });
   });
+  $("other").addEventListener("click",function(){ $("s2").hidden=true; $("s1").hidden=false; $("go").click() });
 
   tryOpen();
 })();

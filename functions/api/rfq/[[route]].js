@@ -1,6 +1,7 @@
 // Quote requests from the visitor product pages (/ideas/aeon-rv/, /ideas/aeon-box/, /ideas/aeon-bike/).
 // Built into Personal-Site/functions/api/rfq/[[route]].js by Off-Grid-RV/publish_ideas.mjs; edit it here.
-// A request is accepted only from an email address proven with a 6-digit code. Codes and alerts go out through Resend
+// A request is accepted only from an email address proven with a 6-digit code: either the sign-up cookie (rb_s, from
+// /api/brief, used by the open pages under /projects since 2026-12-09) or a code sent here. Codes and alerts go out through Resend
 // (secret RESEND_KEY in the Pages project). The owner alert goes to the address stored under "brief:notify" in the PRICES store.
 const FROM = "Aeon Quotes <quotes@rezalarimi.com>";
 const PRODUCTS = { aeon: "Aeon RV", box: "Aeon Box", ebike: "Aeon Bike" };
@@ -12,6 +13,11 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const okEmail = (e) => typeof e === "string" && e.length <= 254 && /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(e);
 const clip = (s, n) => String(s ?? "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").slice(0, n);
 const vancouver = (t = Date.now()) => new Date(t).toLocaleString("en-CA", { timeZone: "America/Vancouver", dateStyle: "medium", timeStyle: "short" });
+const cookie = (req, name) => (req.headers.get("cookie") || "").split(/;\s*/).map((x) => x.split("=")).find((x) => x[0] === name)?.[1] || "";
+async function session(req, kv) {
+  const s = cookie(req, "rb_s");
+  return /^[0-9a-f]{48}$/.test(s) ? JSON.parse((await kv.get("brief:s:" + s)) || "null") : null;
+}
 async function body(req) { try { return await req.json(); } catch { return {}; } }
 
 async function allow(kv, key, limit) {
@@ -51,18 +57,27 @@ async function start(req, env) {
 
 async function submit(req, env, ctx) {
   const kv = env.PRICES, b = await body(req);
-  const email = String(b.email || "").trim().toLowerCase(), code = String(b.code || "").trim();
+  let email = String(b.email || "").trim().toLowerCase();
+  const code = String(b.code || "").trim();
   const product = PRODUCTS[b.product] ? b.product : "";
   if (!product) return json({ error: "Unknown product." }, 400);
-  const rec = JSON.parse((await kv.get("rfq:code:" + email)) || "null");
-  if (!rec) return json({ error: "That code has expired. Please ask for a new one." }, 400);
-  if (rec.code !== code) {
-    rec.tries++;
-    if (rec.tries >= 5) await kv.delete("rfq:code:" + email);
-    else await kv.put("rfq:code:" + email, JSON.stringify(rec), { expirationTtl: 600 });
-    return json({ error: "That code is not right." }, 400);
+  const sess = await session(req, kv);
+  if (sess) {
+    email = sess.email;
+    if (!b.name && sess.name) b.name = sess.name;
+    const ip = req.headers.get("cf-connecting-ip") || "x";
+    if (!(await allow(kv, "rfq:send:" + email, 10)) || !(await allow(kv, "rfq:send:ip:" + ip, 20))) return json({ error: "Too many requests. Please wait an hour and try again." }, 429);
+  } else {
+    const rec = JSON.parse((await kv.get("rfq:code:" + email)) || "null");
+    if (!rec) return json({ error: "Please sign up first, or ask for a new code." }, 400);
+    if (rec.code !== code) {
+      rec.tries++;
+      if (rec.tries >= 5) await kv.delete("rfq:code:" + email);
+      else await kv.put("rfq:code:" + email, JSON.stringify(rec), { expirationTtl: 600 });
+      return json({ error: "That code is not right." }, 400);
+    }
+    await kv.delete("rfq:code:" + email);
   }
-  await kv.delete("rfq:code:" + email);
   const c = req.cf || {}, id = rand(6);
   const r = {
     id, at: Date.now(), email, product: PRODUCTS[product], name: clip(b.name, 120), phone: clip(b.phone, 40), note: clip(b.note, 2000),

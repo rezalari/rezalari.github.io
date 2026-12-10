@@ -1,10 +1,20 @@
 // The investor brief at /projects/regenerative/. Built by Off-Grid-RV/publish_public_brief.mjs from this template; edit it there.
 // The brief itself is encrypted in /projects/regenerative/brief.bin. Its key lives only in the key-value store (PRICES binding,
 // key "brief:key"), and it is handed out only to a visitor who proved an email address with a 6-digit code and gave consent.
+// Since 2026-12-09 this is also the one sign-up for the open product pages (/projects/aeon-rv/, aeon-box/, aeon-bike/):
+// the same 30-day cookie unlocks their estimated prices (GET /price) and the quote request (functions/api/rfq).
+// The brief itself still needs the non-disclosure agreement: a product sign-up accepts it later with POST /nda.
 // Codes go out through Resend (account connected 2026-12-07): secret RESEND_KEY in the Pages project reza-larimi, rezalarimi.com verified in Resend.
 const ADMIN_HASH = "8fbb6e1a8e7854aeb42b99f56f2035f01ca2fba28654fa1bda59d93c64b0e2ae";
 const FROM = "Reza Larimi <brief@rezalarimi.com>";
 const CONSENT = "Pressed Send code: accepted all cookies, the recording of email, location, device and reading activity, and the Terms and Conditions with the non-disclosure agreement.";
+const CONSENT_NDA = "Pressed Verify: accepted all cookies, the recording of email, location, device and reading activity, and the Terms and Conditions with the non-disclosure agreement.";
+const CONSENT_PRODUCT = "Pressed Verify: accepted cookies, and the keeping of name, email, place and device to send prices and quotes.";
+const PRODUCTS = { aeon: "Aeon RV", box: "Aeon Box", ebike: "Aeon Bike" };
+const FROM_PRODUCT = "Aeon Quotes <quotes@rezalarimi.com>";
+// Price multiples and the labour rate, used when the owner has not saved any (same store key as functions/api/prices.js).
+const PDEF = {"aeon":1.5,"box":1.5,"ebike":2.5,"rate":70};
+const hasNda = (s) => !!(s && (s.nda || s.consent === CONSENT));
 const DAY = 86400;
 
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex", ...extra } });
@@ -26,12 +36,12 @@ async function allow(kv, key, limit) {
   return true;
 }
 
-async function send(env, to, subject, text, html) {
+async function send(env, to, subject, text, html, from) {
   if (!env.RESEND_KEY) throw new Error("no mail key");
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: "Bearer " + env.RESEND_KEY, "content-type": "application/json" },
-    body: JSON.stringify({ from: FROM, to: [to], subject, text, html, headers: { "X-Entity-Ref-ID": rand(8) } }),
+    body: JSON.stringify({ from: from || FROM, to: [to], subject, text, html, headers: { "X-Entity-Ref-ID": rand(8) } }),
   });
   if (!r.ok) throw new Error("mail " + r.status);
 }
@@ -63,22 +73,27 @@ async function start(req, env) {
   const email = String(b.email || "").trim().toLowerCase();
   if (!okEmail(email)) return json({ error: "Please enter a valid email address." }, 400);
   if (b.consent !== true) return json({ error: "Please accept the terms to continue." }, 400);
-  if (!env.RESEND_KEY) return json({ error: "Opening the brief is not switched on yet. Please try again later." }, 503);
+  const what = PRODUCTS[b.for] ? b.for : "brief";
+  if (!env.RESEND_KEY) return json({ error: "Sign-up is not switched on yet. Please try again later." }, 503);
   const ip = req.headers.get("cf-connecting-ip") || "x";
   if (!(await allow(kv, "brief:rl:ip:" + ip, 12)) || !(await allow(kv, "brief:rl:em:" + email, 5))) return json({ error: "Too many tries. Please wait an hour." }, 429);
   const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
   await kv.put("brief:code:" + email, JSON.stringify({ code, tries: 0 }), { expirationTtl: 600 });
+  const name = String(b.name || "").trim().slice(0, 120), hi = name ? "Hello " + name.split(/\s+/)[0] + "," : "Hello,";
   try {
-    await send(env, email, code + " is your code for the investor brief",
-      "Hello,\n\nYour code to open the Regenerative ecosystem investor brief is " + code + ".\n\nIt works for 10 minutes. If you did not ask for it, you can ignore this email.\n\nReza Larimi\nrezalarimi.com",
-      "<!doctype html><html><body style=\"margin:0;padding:24px;font:16px/1.5 Arial,sans-serif;color:#141414\"><p>Hello,</p><p>Your code to open the Regenerative ecosystem investor brief is:</p><p style=\"font:700 30px/1 Arial,sans-serif;letter-spacing:6px;margin:18px 0\">" + code + "</p><p>It works for 10 minutes. If you did not ask for it, you can ignore this email.</p><p>Reza Larimi<br>rezalarimi.com</p></body></html>");
+    if (what !== "brief") await send(env, email, code + " is your Aeon code",
+      hi + "\n\nYour code to see your " + PRODUCTS[what] + " price is " + code + ".\n\nIt works for 10 minutes. If you did not ask for it, you can ignore this email.\n\nAeon\nrezalarimi.com/projects",
+      "<!doctype html><html><body style=\"margin:0;padding:24px;font:16px/1.5 Arial,sans-serif;color:#141414\"><p>" + esc(hi) + "</p><p>Your code to see your " + PRODUCTS[what] + " price is:</p><p style=\"font:700 30px/1 Arial,sans-serif;letter-spacing:6px;margin:18px 0\">" + code + "</p><p>It works for 10 minutes. If you did not ask for it, you can ignore this email.</p><p>Aeon<br>rezalarimi.com/projects</p></body></html>", FROM_PRODUCT);
+    else await send(env, email, code + " is your code for the investor brief",
+      hi + "\n\nYour code to open the Regenerative ecosystem investor brief is " + code + ".\n\nIt works for 10 minutes. If you did not ask for it, you can ignore this email.\n\nReza Larimi\nrezalarimi.com",
+      "<!doctype html><html><body style=\"margin:0;padding:24px;font:16px/1.5 Arial,sans-serif;color:#141414\"><p>" + esc(hi) + "</p><p>Your code to open the Regenerative ecosystem investor brief is:</p><p style=\"font:700 30px/1 Arial,sans-serif;letter-spacing:6px;margin:18px 0\">" + code + "</p><p>It works for 10 minutes. If you did not ask for it, you can ignore this email.</p><p>Reza Larimi<br>rezalarimi.com</p></body></html>");
   } catch {
     return json({ error: "We could not send the code. Please check the address." }, 502);
   }
   return json({ ok: true });
 }
 
-async function verify(req, env) {
+async function verify(req, env, ctx) {
   const kv = env.PRICES, b = await body(req);
   const email = String(b.email || "").trim().toLowerCase(), code = String(b.code || "").trim();
   const rec = JSON.parse((await kv.get("brief:code:" + email)) || "null");
@@ -90,17 +105,58 @@ async function verify(req, env) {
     return json({ error: "That code is not right." }, 400);
   }
   await kv.delete("brief:code:" + email);
-  const i = b.info || {}, s = rand(24);
-  const sess = { email, at: Date.now(), consent: CONSENT, opens: 0,
-    info: { lang: String(i.lang || "").slice(0, 60), tz: String(i.tz || "").slice(0, 60), screen: String(i.screen || "").slice(0, 30), ref: String(i.ref || "").slice(0, 300), utm: String(i.utm || "").slice(0, 300) } };
+  const i = b.info || {}, s = rand(24), what = PRODUCTS[b.for] ? b.for : "brief";
+  const sess = { email, name: String(b.name || "").trim().slice(0, 120), for: what, at: Date.now(), nda: what === "brief", consent: what === "brief" ? CONSENT_NDA : CONSENT_PRODUCT, opens: 0,
+    info: { lang: String(i.lang || "").slice(0, 60), tz: String(i.tz || "").slice(0, 60), screen: String(i.screen || "").slice(0, 30), ref: String(i.ref || "").slice(0, 300), utm: String(i.utm || "").slice(0, 300), page: String(i.page || "").slice(0, 100) } };
   await kv.put("brief:s:" + s, JSON.stringify(sess), { expirationTtl: 30 * DAY });
+  if (what !== "brief") {
+    const w = where(req), place = [w.city, w.region, w.country].filter(Boolean).join(", ");
+    const [t, h] = table([["Name", sess.name], ["Email", email], ["Signed up on", PRODUCTS[what]], ["When", vancouver() + " Vancouver time"], ["Place", place], ["Network", w.network],
+      ["Device", device(w.ua)], ["Language", sess.info.lang], ["Came from", sess.info.ref || "Direct link"], ["Campaign", sess.info.utm]]);
+    const to = await kv.get("brief:notify");
+    if (to && env.RESEND_KEY) ctx.waitUntil(send(env, to, "Sign-up: " + (sess.name ? sess.name + ", " : "") + email + " on " + PRODUCTS[what] + (place ? " (" + place + ")" : ""), t, h).catch(() => {}));
+  }
   return json({ ok: true }, 200, { "set-cookie": "rb_s=" + s + "; Path=/; Max-Age=" + 30 * DAY + "; HttpOnly; Secure; SameSite=Lax" });
 }
 
-async function key(req, env, ctx) {
-  const kv = env.PRICES, s = cookie(req, "rb_s");
+async function session(req, kv) {
+  const s = cookie(req, "rb_s");
   const sess = /^[0-9a-f]{48}$/.test(s) && JSON.parse((await kv.get("brief:s:" + s)) || "null");
+  return sess ? [s, sess] : [s, null];
+}
+
+async function me(req, env) {
+  const [, sess] = await session(req, env.PRICES);
   if (!sess) return json({ error: "locked" }, 401);
+  return json({ email: sess.email, name: sess.name || "", nda: hasNda(sess) });
+}
+
+async function price(req, env) {
+  const [, sess] = await session(req, env.PRICES);
+  if (!sess) return json({ error: "locked" }, 401);
+  const p = new URL(req.url).searchParams.get("p");
+  if (!PRODUCTS[p]) return json({ error: "bad" }, 400);
+  let saved = null;
+  try { saved = await env.PRICES.get("multiples", "json"); } catch (e) {}
+  const ok = (k, v) => typeof v === "number" && (k === "rate" ? v >= 10 && v <= 500 : v >= 1 && v <= 20);
+  const px = saved && ok(p, saved[p]) ? saved[p] : PDEF[p], rate = saved && ok("rate", saved.rate) ? saved.rate : PDEF.rate;
+  if (!ok(p, px) || !ok("rate", rate)) return json({ error: "Prices are not ready yet." }, 503);
+  return json({ px, rate });
+}
+
+async function nda(req, env) {
+  const kv = env.PRICES, [s, sess] = await session(req, kv), b = await body(req);
+  if (!sess) return json({ error: "locked" }, 401);
+  if (b.consent !== true) return json({ error: "Please accept the terms to continue." }, 400);
+  sess.nda = true; sess.ndaAt = Date.now(); sess.consent = (sess.consent ? sess.consent + " Then " : "") + CONSENT_NDA.replace("Pressed Verify", "Pressed Accept and open");
+  await kv.put("brief:s:" + s, JSON.stringify(sess), { expirationTtl: 30 * DAY });
+  return json({ ok: true });
+}
+
+async function key(req, env, ctx) {
+  const kv = env.PRICES, [s, sess] = await session(req, kv);
+  if (!sess) return json({ error: "locked" }, 401);
+  if (!hasNda(sess)) return json({ error: "nda", email: sess.email, name: sess.name || "" }, 403);
   const k = await kv.get("brief:key");
   if (!k) return json({ error: "The brief is not ready yet." }, 503);
   sess.opens++;
@@ -114,7 +170,7 @@ async function key(req, env, ctx) {
     ["Place", place], ["Postal area", w.postal], ["Map", map], ["Their time zone", sess.info.tz || w.tz],
     ["Network", w.network], ["IP address", w.ip], ["Device", device(w.ua)], ["Browser line", w.ua],
     ["Language", sess.info.lang], ["Screen", sess.info.screen], ["Came from", sess.info.ref || "Direct link"], ["Campaign", sess.info.utm],
-    ["Accepted terms and cookies", vancouver(sess.at)],
+    ["Name", sess.name], ["Accepted terms and cookies", vancouver(sess.ndaAt || sess.at)],
   ]);
   const subj = (sess.opens === 1 ? "Brief opened: " : "Brief opened again: ") + sess.email + (place ? " (" + place + ")" : "");
   const to = await kv.get("brief:notify");
@@ -153,7 +209,10 @@ export async function onRequest(ctx) {
   const route = [].concat(params.route || []).join("/");
   if (!env.PRICES) return json({ error: "storage missing" }, 500);
   if (req.method === "POST" && route === "start") return start(req, env);
-  if (req.method === "POST" && route === "verify") return verify(req, env);
+  if (req.method === "POST" && route === "verify") return verify(req, env, ctx);
+  if (req.method === "GET" && route === "me") return me(req, env);
+  if (req.method === "GET" && route === "price") return price(req, env);
+  if (req.method === "POST" && route === "nda") return nda(req, env);
   if (req.method === "GET" && route === "key") return key(req, env, ctx);
   if (req.method === "POST" && route === "event") return event(req, env, ctx);
   if (req.method === "POST" && route === "setkey") return setkey(req, env);
